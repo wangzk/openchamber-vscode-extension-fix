@@ -71,6 +71,11 @@ The webview CSP permits `blob:` only for `worker-src` so shared UI parsers can r
   - Owns the persisted VS Code permission auto-accept policy and its GET/PUT bridge contract.
   - Serializes reads and read-modify-write updates, persists a monotonic policy revision, and broadcasts the exact committed snapshot to every active OpenChamber webview. Permission replies remain foreground UI-owned because VS Code does not run the OpenChamber server runtime.
 
+- `notifications.ts`
+  - Extension-host notification implementation behind the `api:notifications:show` bridge route.
+  - The sandboxed webview cannot use the browser `Notification` API (permission is stuck at `default`/`denied`), so webviews forward notification payloads to the host, which displays them with `vscode.window.showInformationMessage` and jumps to the session via `openchamber.openSessionInEditor` when the user picks the action.
+  - Honors the `openchamber.desktopNotifications` config kill-switch and the `requireHidden` window-focus rule. Deduplication is owned by the existing `api:notifications:claim` route, so the show route must not claim again.
+
 ## Extension guideline
 
 When adding new bridge route families:

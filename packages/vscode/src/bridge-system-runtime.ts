@@ -11,6 +11,7 @@ import { credentialStatus, deleteCredential, importCursorCredential, normalizeCr
 import { getSessionActivitySnapshot } from './sessionActivityWatcher';
 import { getOpenCodeUpgradeStatus, upgradeManagedOpenCode } from './opencode-upgrade-runtime';
 import { buildDeferredRestartResponse } from './config-mutation-response';
+import { showExtensionNotification } from './notifications';
 import type { BridgeContext, BridgeResponse } from './bridge';
 
 type BridgeMessageInput = {
@@ -292,6 +293,11 @@ export async function handleSystemBridgeMessage(
         ? (payload as { key: string }).key.trim()
         : '';
       return { id, type, success: true, data: { claimed: key ? claimNotification(key) : false } };
+    }
+
+    case 'api:notifications:show': {
+      const shown = await showExtensionNotification(payload);
+      return { id, type, success: true, data: { shown } };
     }
 
     case 'api:zen:models': {

@@ -206,6 +206,34 @@ export async function openVSCodeExternalUrl(url: string): Promise<void> {
   await sendBridgeMessage('vscode:openExternalUrl', { url });
 }
 
+export type ExtensionNotificationPayload = {
+  title?: string;
+  body?: string;
+  sessionId?: string;
+  requireHidden?: boolean;
+};
+
+/**
+ * Ask the extension host to display a notification with the official VS Code
+ * API. Returns true only when the host confirmed it showed the toast. The
+ * short timeout keeps the webview browser-Notification fallback snappy in
+ * environments where the bridge is unavailable (noop postMessage is dropped).
+ */
+export async function showExtensionNotification(
+  payload: ExtensionNotificationPayload,
+): Promise<boolean> {
+  try {
+    const res = await sendBridgeMessageWithOptions<{ shown?: boolean }>(
+      'api:notifications:show',
+      payload,
+      { timeoutMs: 5000 },
+    );
+    return res?.shown === true;
+  } catch {
+    return false;
+  }
+}
+
 type CommandHandler = (payload: unknown) => void;
 const commandHandlers = new Map<string, CommandHandler>();
 

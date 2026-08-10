@@ -215,6 +215,11 @@
           "type": "string",
           "default": "",
           "description": "%configuration.opencodeBinary.description%"
+        },
+        "openchamber.desktopNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.desktopNotifications.description%"
         }
       }
     }

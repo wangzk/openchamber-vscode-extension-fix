@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
 const executeCommand = mock(async () => undefined);
+const showInformationMessage = mock(async () => undefined);
+const getConfiguration = mock(() => ({ get: () => true }));
+let vscodeWindowFocused = false;
 
 class Position {
   constructor(line, character) {
@@ -18,8 +21,20 @@ class Range {
 
 mock.module('vscode', () => ({
   commands: { executeCommand },
+  window: {
+    state: {
+      get focused() {
+        return vscodeWindowFocused;
+      },
+    },
+    showInformationMessage,
+  },
   workspace: {
     workspaceFolders: [],
+    getConfiguration,
+  },
+  l10n: {
+    t: (key) => key,
   },
   Uri: {
     file: (fsPath) => ({ scheme: 'file', fsPath }),
@@ -31,6 +46,7 @@ mock.module('vscode', () => ({
 mock.module('./opencodeConfig', () => ({
   removeProviderConfig: mock(),
   getProviderSources: mock(),
+  upsertProviderConfig: mock(),
 }));
 mock.module('./opencodeAuth', () => ({
   getProviderAuth: mock(),
@@ -94,5 +110,85 @@ describe('VS Code system bridge editor:openFile', () => {
       { scheme: 'file', fsPath: '/workspace/source.ts' },
       { selection: new Range(position, position) },
     );
+  });
+});
+
+describe('VS Code system bridge api:notifications:show', () => {
+  beforeEach(() => {
+    executeCommand.mockClear();
+    showInformationMessage.mockClear();
+    getConfiguration.mockClear();
+    getConfiguration.mockReturnValue({ get: () => true });
+    vscodeWindowFocused = false;
+  });
+
+  test('returns shown:false when openchamber.desktopNotifications is disabled', async () => {
+    getConfiguration.mockReturnValue({ get: () => false });
+
+    const response = await handleSystemBridgeMessage({
+      id: 'notify-disabled',
+      type: 'api:notifications:show',
+      payload: { title: 'Agent is ready', body: 'done', sessionId: 's1' },
+    }, undefined, deps);
+
+    expect(response).toEqual({
+      id: 'notify-disabled',
+      type: 'api:notifications:show',
+      success: true,
+      data: { shown: false },
+    });
+    expect(showInformationMessage).not.toHaveBeenCalled();
+  });
+
+  test('returns shown:false when requireHidden is set and the window is focused', async () => {
+    vscodeWindowFocused = true;
+
+    const response = await handleSystemBridgeMessage({
+      id: 'notify-hidden',
+      type: 'api:notifications:show',
+      payload: { title: 'Agent is ready', sessionId: 's1', requireHidden: true },
+    }, undefined, deps);
+
+    expect(response.data).toEqual({ shown: false });
+    expect(showInformationMessage).not.toHaveBeenCalled();
+  });
+
+  test('shows an information message and opens the session when Open is chosen', async () => {
+    showInformationMessage.mockResolvedValueOnce('Open');
+
+    const response = await handleSystemBridgeMessage({
+      id: 'notify-show',
+      type: 'api:notifications:show',
+      payload: { title: 'Agent is ready', body: 'completed the task', sessionId: 's1' },
+    }, undefined, deps);
+
+    expect(response).toEqual({
+      id: 'notify-show',
+      type: 'api:notifications:show',
+      success: true,
+      data: { shown: true },
+    });
+    expect(showInformationMessage).toHaveBeenCalledWith(
+      'Agent is ready',
+      { detail: 'completed the task', modal: false },
+      'Open',
+    );
+    expect(executeCommand).toHaveBeenCalledWith('openchamber.openSessionInEditor', 's1');
+  });
+
+  test('shows a toast without opening a session when no sessionId is present', async () => {
+    const response = await handleSystemBridgeMessage({
+      id: 'notify-no-session',
+      type: 'api:notifications:show',
+      payload: { title: 'Agent is ready' },
+    }, undefined, deps);
+
+    expect(response.data).toEqual({ shown: true });
+    expect(showInformationMessage).toHaveBeenCalledWith(
+      'Agent is ready',
+      { detail: '', modal: false },
+      'Open',
+    );
+    expect(executeCommand).not.toHaveBeenCalled();
   });
 });

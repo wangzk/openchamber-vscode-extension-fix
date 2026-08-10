@@ -1,5 +1,5 @@
 import { createVSCodeAPIs } from './api';
-import { onCommand, onThemeChange, proxyApiRequest, proxySessionMessageRequest, sendBridgeMessage, startSseProxy, stopSseProxy } from './api/bridge';
+import { onCommand, onThemeChange, proxyApiRequest, proxySessionMessageRequest, sendBridgeMessage, showExtensionNotification, startSseProxy, stopSseProxy } from './api/bridge';
 import { vscodeStreamPerfCount, vscodeStreamPerfMeasure, vscodeStreamPerfObserve } from './api/streamPerf';
 import { extractBodyBase64, extractBodyText, extractJsonBody, hasInitBody } from './requestBodyTransport';
 import type { RuntimeAPIs } from '@openchamber/ui/lib/api/types';
@@ -1484,28 +1484,21 @@ const claimOpenChamberNotification = async (payload: { title?: unknown; body?: u
   }
 };
 
-const showOpenChamberNotification = (payload: { title?: unknown; body?: unknown; sessionId?: unknown; tag?: unknown; requireHidden?: unknown } | undefined) => {
-  if (typeof Notification === 'undefined') {
-    return false;
-  }
-
-  const show = async () => {
-    const isVSCodeWindowFocused = window.__OPENCHAMBER_VSCODE_WINDOW_FOCUSED__ ?? document.hasFocus();
-    if (payload?.requireHidden === true && isVSCodeWindowFocused) {
+const showBrowserNotification = async (title: string, body: string, sessionId: string): Promise<boolean> => {
+  // Fallback for environments where the bridge is unavailable (dev server,
+  // non-standard webview slots). In a real VS Code webview this never fires:
+  // Notification.permission is stuck at default/denied.
+  try {
+    if (typeof Notification === 'undefined') {
       return false;
+    }
+    if (Notification.permission === 'default') {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        return false;
+      }
     }
     if (Notification.permission !== 'granted') {
-      return false;
-    }
-
-    const title = typeof payload?.title === 'string' && payload.title.trim().length > 0
-      ? payload.title.trim()
-      : 'OpenChamber';
-    const body = typeof payload?.body === 'string' ? payload.body : '';
-    const sessionId = typeof payload?.sessionId === 'string' && payload.sessionId.trim().length > 0
-      ? payload.sessionId.trim()
-      : '';
-    if (!await claimOpenChamberNotification({ ...payload, title, body, sessionId })) {
       return false;
     }
 
@@ -1519,16 +1512,43 @@ const showOpenChamberNotification = (payload: { title?: unknown; body?: unknown;
       window.dispatchEvent(new CustomEvent('openchamber:navigate', { detail: { view: 'chat' } }));
     };
     return true;
-  };
-
-  if (Notification.permission === 'default') {
-    void Notification.requestPermission().then((permission) => {
-      if (permission === 'granted') {
-        void show();
-      }
-    });
-    return true;
+  } catch {
+    return false;
   }
+};
+
+const showOpenChamberNotification = (payload: { title?: unknown; body?: unknown; sessionId?: unknown; tag?: unknown; requireHidden?: unknown } | undefined) => {
+  const isVSCodeWindowFocused = window.__OPENCHAMBER_VSCODE_WINDOW_FOCUSED__ ?? document.hasFocus();
+  if (payload?.requireHidden === true && isVSCodeWindowFocused) {
+    return false;
+  }
+
+  const show = async () => {
+    const title = typeof payload?.title === 'string' && payload.title.trim().length > 0
+      ? payload.title.trim()
+      : 'OpenChamber';
+    const body = typeof payload?.body === 'string' ? payload.body : '';
+    const sessionId = typeof payload?.sessionId === 'string' && payload.sessionId.trim().length > 0
+      ? payload.sessionId.trim()
+      : '';
+    if (!await claimOpenChamberNotification({ ...payload, title, body, sessionId })) {
+      return false;
+    }
+
+    // Preferred path: forward to the extension host, which shows the toast
+    // with the official VS Code API (works in the sandboxed webview).
+    const shownViaBridge = await showExtensionNotification({
+      title,
+      body,
+      sessionId,
+      requireHidden: payload?.requireHidden === true,
+    });
+    if (shownViaBridge) {
+      return true;
+    }
+
+    return showBrowserNotification(title, body, sessionId);
+  };
 
   void show();
   return true;
