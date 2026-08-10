@@ -1,3 +1,7 @@
+## [1.18.3] - 2026-08-11
+
+- **Notifications:** agent completion, error, question, and permission notifications now show in VS Code as native toasts (previously the sandboxed webview could never obtain browser notification permission). Clicking "Open" jumps to the session. Controlled by the new `openchamber.desktopNotifications` setting.
+
 ## [1.18.2] - 2026-08-10
 
 - **Settings:** OpenCode configuration changes now accumulate behind a single Apply & Restart action instead of restarting OpenCode after every edit; the confirmation warns when active chats will be stopped (thanks to @makeittech).
