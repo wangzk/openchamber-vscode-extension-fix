@@ -689,10 +689,12 @@ type EventRoutingIndex = {
   sessionMessageIdsById: Map<string, Set<string>>
 }
 
-const SHOULD_DISPATCH_VSCODE_NOTIFICATIONS = isVSCodeRuntime()
-
 const dispatchVSCodeRuntimeNotificationEvent = (directory: string, payload: Event) => {
-  if (!SHOULD_DISPATCH_VSCODE_NOTIFICATIONS || typeof window === "undefined") return
+  // Evaluate at call time, not module load time. registerRuntimeAPIs() runs in
+  // a React effect (VSCodeApp), which is AFTER this module is imported. A
+  // module-level constant would capture isVSCodeRuntime() === false forever
+  // and silently suppress all VS Code notification dispatch (issue #2042).
+  if (!isVSCodeRuntime() || typeof window === "undefined") return
   window.dispatchEvent(new CustomEvent("openchamber:vscode-notification-event", {
     detail: { directory, payload },
   }))
