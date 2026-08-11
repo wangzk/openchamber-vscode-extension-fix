@@ -1,6 +1,6 @@
 {
   "name": "openchamber-vscode-extension-fix",
-  "version": "1.18.3",
+  "version": "1.18.2-wangzk.1",
   "description": "Standalone OpenChamber VS Code extension (extension host, webview, and runtime bridge for OpenCode)",
   "private": true,
   "type": "module",

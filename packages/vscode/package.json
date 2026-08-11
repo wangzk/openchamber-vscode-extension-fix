@@ -1,15 +1,14 @@
 {
   "name": "openchamber",
-  "displayName": "OpenChamber",
+  "displayName": "OpenChamber (wangzk fork)",
   "description": "%extension.description%",
-  "version": "1.18.3",
-  "publisher": "fedaykindev",
+  "version": "1.18.2-wangzk.1",
+  "publisher": "wangzk",
   "private": true,
   "repository": {
     "type": "git",
     "url": "https://github.com/wangzk/openchamber-vscode-extension-fix.git"
   },
-  "qna": "https://discord.gg/ZYRSdnwwKA",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"

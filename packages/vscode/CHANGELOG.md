@@ -1,6 +1,8 @@
-## [1.18.3] - 2026-08-11
+## [1.18.2-wangzk.1] - 2026-08-11
 
+- **Fork:** rebranded as `wangzk.openchamber` (fork of OpenChamber v1.18.2) to coexist with the official `fedaykindev.openchamber` extension.
 - **Notifications:** agent completion, error, question, and permission notifications now show in VS Code as native toasts (previously the sandboxed webview could never obtain browser notification permission). Clicking "Open" jumps to the session. Controlled by the new `openchamber.desktopNotifications` setting.
+- **Notifications (root cause):** the VS Code notification event dispatch gate was a module-load-time constant evaluated before runtime APIs registered, permanently suppressing all notification events; it is now evaluated per event.
 
 ## [1.18.2] - 2026-08-10
 
